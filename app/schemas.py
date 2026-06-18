@@ -1,19 +1,38 @@
-from pydantic import BaseModel, Field, EmailStr
+from pydantic import BaseModel
+from typing import List
+
 
 class UserAuth(BaseModel):
-    """Schema that is used for user input during signup or login."""
-    username: str = Field(min_length=3, max_length=30)
-    email: str = EmailStr
-    password: str = Field(min_length=6, max_length=100)
+    username: str
+    email: str
+    password: str
+    role: str
 
 
 class UserOut(BaseModel):
-    """"Schema that defines what is sent back to the client."""
     id: str
-    username: str 
+    username: str
     email: str
+    role: str
 
 
 class TokenSchema(BaseModel):
     access_token: str
-    token_type: str = "bearer"
+    refresh_token: str
+
+
+class TokenPayload(BaseModel):
+    sub: str
+    exp: int
+
+
+class JobCreate(BaseModel):
+    title: str
+    description: str
+    company: str
+    skills_required: List[str]
+
+
+class JobApplication(BaseModel):
+    job_id: str
+    candidate_skills: List[str]

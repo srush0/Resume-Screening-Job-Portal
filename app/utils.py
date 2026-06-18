@@ -1,50 +1,52 @@
 from passlib.context import CryptContext
-import os 
-from datetime import datetime, timedelta
-from typing import Union, Any
 from jose import jwt
+from datetime import datetime, timedelta
+import os
 from dotenv import load_dotenv
 
 load_dotenv()
 
-ACCESS_TOKEN_EXPIRE_MINUTES = 30 # 30 minutes
-REFRESH_TOKEN_EXPIRE_MINUTES = 60 *24 * 7 # 7 days 
+SECRET_KEY = os.getenv("JWT_SECRET_KEY")
+REFRESH_SECRET_KEY = os.getenv("JWT_REFRESH_SECRET_KEY")
 ALGORITHM = "HS256"
-SECRET_KEY = os.getenv('JWT_SECRET_KEY')   # should be kept secret
-REFRESH_SECRET_KEY = os.getenv('JWT_REFRESH_SECRET_KEY')   # should be kept secret
 
-password_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+pwd_context = CryptContext(
+    schemes=["bcrypt"],
+    deprecated="auto"
+)
 
-def get_hashed_password(password: str)->str:
-    """Takes a plain password and returns the hash for it so that
-    it can be safely stored in the database."""
-    return password_context.hash(password)
+def get_hashed_password(password):
+    return pwd_context.hash(password)
 
-def verify_password(password: str, hashed_pass: str) -> bool:
-    """Takes both the plain and the hashed passwords and 
-    returns a boolean representing whether the two passwords
-    match or not."""
-    return password_context.verify(password, hashed_pass)
+def verify_password(password, hashed):
+    return pwd_context.verify(password, hashed)
 
-def create_access_token(subject: Union[str, Any], expires_delta: int = None)->str:
-    if expires_delta is not None:
-        expires_delta = datetime.utcnow() + expires_delta
-    else:
-        expires_delta = datetime.utcnow() + timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
-    
-    to_encode = {"exp": expires_delta, 
-                 "sub": str(subject)}
-    encoded_jwt = jwt.encode(to_encode,
-                             SECRET_KEY, 
-                             ALGORITHM)
-    return encoded_jwt
+def create_access_token(subject):
+    expire = datetime.utcnow() + timedelta(minutes=30)
 
-def create_refresh_token(subject: Union[str, Any], expires_delta: int = None) -> str:
-    if expires_delta is not None:
-        expires_delta = datetime.utcnow() + expires_delta
-    else:
-        expires_delta = datetime.utcnow() + timedelta(minutes=REFRESH_TOKEN_EXPIRE_MINUTES)
+    return jwt.encode(
+        {"sub": subject, "exp": expire},
+        SECRET_KEY,
+        algorithm=ALGORITHM
+    )
 
-    to_encode = {"exp": expires_delta, "sub": str(subject)}
-    encoded_jwt = jwt.encode(to_encode, REFRESH_SECRET_KEY, ALGORITHM)
-    return encoded_jwt
+def create_refresh_token(subject):
+    expire = datetime.utcnow() + timedelta(days=7)
+
+    return jwt.encode(
+        {"sub": subject, "exp": expire},
+        REFRESH_SECRET_KEY,
+        algorithm=ALGORITHM
+    )
+
+def calculate_score(candidate, required):
+
+    matched = set(candidate).intersection(
+        set(required)
+    )
+
+    score = (
+        len(matched) / len(required)
+    ) * 100
+
+    return round(score, 2), list(matched)
