@@ -7,10 +7,10 @@ from fastapi import (
     status
 )
 
-from fastapi.templating import Jinja2Templates
 from fastapi.staticfiles import StaticFiles
 from fastapi.security import OAuth2PasswordRequestForm
-from fastapi.responses import JSONResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
+from jinja2 import Environment, FileSystemLoader, select_autoescape, pass_context
 
 from uuid import uuid4
 from datetime import datetime
@@ -41,30 +41,48 @@ from app.deps import get_current_user
 
 app = FastAPI(title="Resume Screening Job Portal")
 
-templates = Jinja2Templates(directory="app/templates")
+jinja_env = Environment(
+    loader=FileSystemLoader("templates"),
+    autoescape=select_autoescape(["html", "xml"]),
+    cache_size=0,
+)
+
+@pass_context
+def url_for(context, name, **path_params):
+    request = context.get('request')
+    if request is None:
+        raise RuntimeError('url_for requires request in template context')
+    return request.url_for(name, **path_params)
+
+jinja_env.globals['url_for'] = url_for
 
 app.mount("/static", StaticFiles(directory="app/static"), name="static")
 
 # ============== PAGE ROUTES ==============
 
+def render_template(template_name: str, context: dict):
+    template = jinja_env.get_template(template_name)
+    return HTMLResponse(template.render(**context))
+
+
 @app.get("/")
 async def home(request: Request):
-    return templates.TemplateResponse("index.html", {"request": request})
+    return render_template("index.html", {"request": request})
 
 
 @app.get("/signup-page")
 async def signup_page(request: Request):
-    return templates.TemplateResponse("signup.html", {"request": request})
+    return render_template("signup.html", {"request": request})
 
 
 @app.get("/login-page")
 async def login_page(request: Request):
-    return templates.TemplateResponse("login.html", {"request": request})
+    return render_template("login.html", {"request": request})
 
 
 @app.get("/dashboard")
 async def dashboard_page(request: Request, current_user: dict = Depends(get_current_user)):
-    return templates.TemplateResponse(
+    return render_template(
         "dashboard.html",
         {
             "request": request,
@@ -77,12 +95,12 @@ async def dashboard_page(request: Request, current_user: dict = Depends(get_curr
 async def create_job_page(request: Request, current_user: dict = Depends(get_current_user)):
     if current_user.get("role") != "recruiter":
         raise HTTPException(status_code=403, detail="Only recruiters can create jobs")
-    return templates.TemplateResponse("create_job.html", {"request": request})
+    return render_template("create_job.html", {"request": request})
 
 
 @app.get("/jobs-page")
 async def jobs_page(request: Request):
-    return templates.TemplateResponse(
+    return render_template(
         "jobs.html",
         {
             "request": request,
@@ -95,12 +113,12 @@ async def jobs_page(request: Request):
 async def apply_page(request: Request, current_user: dict = Depends(get_current_user)):
     if current_user.get("role") != "candidate":
         raise HTTPException(status_code=403, detail="Only candidates can apply")
-    return templates.TemplateResponse("apply.html", {"request": request})
+    return render_template("apply.html", {"request": request})
 
 
 @app.get("/result-page")
 async def result_page(request: Request, current_user: dict = Depends(get_current_user)):
-    return templates.TemplateResponse("result.html", {"request": request})
+    return render_template("result.html", {"request": request})
 
 
 # ============== AUTHENTICATION API ENDPOINTS ==============
