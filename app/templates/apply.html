@@ -1,0 +1,187 @@
+{% extends "layout.html" %} {% block title %}Apply for Job - Resume Screening
+Job Portal{% endblock %} {% block body %}
+<div class="container">
+  <div class="row justify-content-center">
+    <div class="col-lg-8">
+      <div
+        id="jobDetails"
+        class="card border-0 shadow-lg mb-4"
+        style="display: none"
+      >
+        <div class="card-body p-4">
+          <h5 class="card-title fw-bold" id="jobTitle"></h5>
+          <p class="text-muted mb-2" id="jobCompany"></p>
+          <p id="jobDesc"></p>
+          <div id="requiredSkills"></div>
+        </div>
+      </div>
+
+      <div class="card border-0 shadow-lg">
+        <div class="card-body p-5">
+          <div class="text-center mb-4">
+            <i
+              class="fas fa-rocket"
+              style="font-size: 40px; color: #ff6b6b"
+            ></i>
+            <h2 class="mt-3 fw-bold">Submit Your Application</h2>
+            <p class="text-muted">
+              Highlight your skills to improve match score
+            </p>
+          </div>
+
+          <form id="applicationForm" novalidate>
+            <div class="mb-4">
+              <label class="form-label fw-600">Your Skills</label>
+              <input
+                type="text"
+                id="skills"
+                class="form-control form-control-lg"
+                placeholder="Python, FastAPI, JWT, Docker, PostgreSQL (comma-separated)"
+                required
+              />
+              <small class="form-text text-muted"
+                >List your skills separated by commas. Be specific for better
+                matching!</small
+              >
+              <small class="text-danger d-none" id="skillsError"></small>
+            </div>
+
+            <button
+              type="submit"
+              class="btn btn-primary btn-lg w-100 fw-bold mb-3"
+            >
+              <i class="fas fa-paper-plane"></i> Submit Application
+            </button>
+            <small
+              class="text-danger d-none"
+              id="errorMsg"
+              style="display: block; text-align: center"
+            ></small>
+            <small
+              class="text-success d-none"
+              id="successMsg"
+              style="display: block; text-align: center"
+            ></small>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<style>
+  .skill-chip {
+    display: inline-block;
+    padding: 6px 14px;
+    background: #f0f0f0;
+    border-radius: 20px;
+    font-size: 0.9rem;
+    margin-right: 8px;
+    margin-bottom: 8px;
+  }
+</style>
+
+<script>
+  let selectedJobId = null;
+
+  async function loadJobDetails() {
+    selectedJobId = sessionStorage.getItem("selectedJobId");
+    if (!selectedJobId) return;
+
+    try {
+      const response = await fetch(`/api/jobs/${selectedJobId}`);
+      const job = await response.json();
+
+      document.getElementById("jobTitle").textContent = job.title;
+      document.getElementById("jobCompany").innerHTML =
+        `<i class="fas fa-building"></i> ${job.company}`;
+      document.getElementById("jobDesc").textContent = job.description;
+
+      const skillsHtml = job.skills_required
+        .map((skill) => `<span class="skill-chip">${skill}</span>`)
+        .join("");
+      document.getElementById("requiredSkills").innerHTML =
+        `<strong>Required Skills:</strong><br>${skillsHtml}`;
+      document.getElementById("jobDetails").style.display = "block";
+    } catch (error) {
+      console.error("Error loading job:", error);
+    }
+  }
+
+  document
+    .getElementById("applicationForm")
+    .addEventListener("submit", async (e) => {
+      e.preventDefault();
+
+      if (!selectedJobId) {
+        alert("No job selected. Please go back and select a job.");
+        return;
+      }
+
+      const token = localStorage.getItem("access_token");
+      if (!token) {
+        window.location.href = "/login-page";
+        return;
+      }
+
+      const skillsInput = document.getElementById("skills").value.trim();
+
+      document
+        .querySelectorAll(".text-danger, .text-success")
+        .forEach((el) => el.classList.add("d-none"));
+
+      if (!skillsInput) {
+        document.getElementById("skillsError").textContent =
+          "Please enter at least one skill";
+        document.getElementById("skillsError").classList.remove("d-none");
+        return;
+      }
+
+      const skills = skillsInput
+        .split(",")
+        .map((s) => s.trim())
+        .filter((s) => s);
+
+      try {
+        const response = await fetch("/api/applications", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({
+            job_id: selectedJobId,
+            candidate_skills: skills,
+          }),
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+          document.getElementById("errorMsg").textContent =
+            data.detail || "Failed to submit application";
+          document.getElementById("errorMsg").classList.remove("d-none");
+          return;
+        }
+
+        sessionStorage.setItem(
+          "applicationResult",
+          JSON.stringify(data.application),
+        );
+        document.getElementById("successMsg").textContent =
+          "Application submitted! Redirecting...";
+        document.getElementById("successMsg").classList.remove("d-none");
+
+        setTimeout(() => {
+          window.location.href = "/result-page";
+        }, 1500);
+      } catch (error) {
+        document.getElementById("errorMsg").textContent =
+          "An error occurred. Please try again.";
+        document.getElementById("errorMsg").classList.remove("d-none");
+      }
+    });
+
+  loadJobDetails();
+</script>
+{% endblock %}
